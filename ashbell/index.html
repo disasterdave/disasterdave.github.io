@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ashbell</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<meta name="description" content="An action RPG roguelite for phones. Go down under a burning mountain and put it out.">
+<meta name="theme-color" content="#0b0b0f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Ashbell">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%}body{background:#0d0c10 radial-gradient(120% 60% at 50% 108%,#7a3414 0,#2a1510 38%,#0d0c10 72%) fixed;color:#ece0c8;font:500 18px/1.4 'Alegreya Sans',system-ui,sans-serif;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
+main{width:min(100%,400px);text-align:center}h1{font:600 76px/1 'Grenze Gotisch',Georgia,serif;margin-bottom:6px}p{color:#c2b6a2}
+#bar{height:8px;background:#2a2028;border-radius:4px;overflow:hidden;margin:26px 0 10px}#bar i{display:block;height:100%;width:0;background:#ff8a3c;border-radius:4px;transition:width .2s}
+ol{text-align:left;list-style:none;padding:0;margin:20px 0;display:grid;gap:10px;counter-reset:n}li{counter-increment:n;background:#1b1619;border:1px solid #4a3a35;border-radius:8px;padding:12px 14px 12px 50px;position:relative;color:#ece0c8}li::before{content:counter(n);position:absolute;left:14px;top:11px;width:24px;height:24px;border-radius:50%;background:#ff8a3c;color:#1b0d04;font-weight:800;font-size:15px;display:grid;place-items:center}
+li svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:#ffb48c;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button{font:800 19px 'Alegreya Sans',system-ui,sans-serif;width:100%;min-height:54px;border-radius:7px;border:1px solid #6d5a50;background:#1b1619;color:#ece0c8;margin-top:10px;cursor:pointer}button.big{background:#e8752c;border-color:#ffab6a;color:#1b0d04}button.t{background:none;border:0;color:#c2b6a2;font-weight:500;text-decoration:underline;min-height:46px}
+button:focus-visible{outline:3px solid #8fd3e0;outline-offset:2px}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Ashbell</h1>
+<section id="load"><p id="msg">Waking the fire</p><div id="bar"><i></i></div><p id="sub">&nbsp;</p><button id="again" hidden>Try again</button></section>
+<section id="home" hidden><p>Put it on your Home Screen first. From there it plays full screen and keeps your progress. Safari throws progress away if you stay off a site for a week.</p>
+<ol><li>Tap Share <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> in Safari. On newer iPhones it is under the three dots.</li><li>Pick <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Ashbell from the new icon.</li></ol>
+<p style="font-size:16px">No Share button? Copy the address and open it in Safari.</p><button class="t" id="here">Play in Safari anyway</button></section>
+<section id="out" hidden><p>This link opened inside another app. Progress made here stays in that app, so open Ashbell in Chrome instead.</p><button class="big" id="chrome">Open in Chrome</button><button class="t" id="stay">Play here anyway</button></section>
+<section id="inst" hidden><p>Ready. Put it on your phone like an app, or play right here. Your progress is the same either way.</p><button class="big" id="add">Install Ashbell</button><button id="now">Play in the browser</button></section>
+</main><script>
+/* Fetches the newest game, keeps it on the phone, and opens it. The game itself is game.html */
+const $=q=>document.querySelector(q),show=k=>{for(const s of ['load','home','out','inst'])$('#'+s).hidden=s!==k},say=(a,b)=>{$('#msg').textContent=a;$('#sub').textContent=b||'\u00a0'};
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,ALONE=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function start(){show('load');$('#again').hidden=true;
+  if(!('serviceWorker'in navigator)||!window.caches){location.replace('game.html');return}
+  try{await navigator.serviceWorker.register('sw.js');await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,6000))])}catch(e){location.replace('game.html');return}
+  const box=await caches.open('ashbell-game'),got=await box.match('game.html');let have=null,v=null,first=!got;try{have=JSON.parse(localStorage.getItem('ashbell.web'))}catch(e){}
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),got?6000:20000);v=await(await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:c.signal})).json();clearTimeout(t)}catch(e){}
+  if(v&&(!got||!have||have.h!==v.h)){try{await fetchGame(box,v,have,first)}catch(e){console.error(e);if(!got)return stuck()}}else if(!got)return stuck();
+  if(first&&ask&&!ALONE){show('inst');return}open_()}
+async function fetchGame(box,v,have,first){say(first?'Waking the fire':'A new version',(v.n/1048576*.72).toFixed(0)+' MB');const r=await fetch('game.html?v='+v.h.slice(0,12),{cache:'no-store'});if(!r.ok)throw r.status;const rd=r.body.getReader(),L=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;L.push(value);n+=value.length;$('#bar i').style.width=Math.min(100,n/v.n*100)+'%'}
+  const b=new Blob(L,{type:'text/html; charset=utf-8'});if(b.size!==v.n||hex(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))!==v.h)throw Error('the download did not arrive whole');
+  for(const k in v.songs)if(have&&have.songs&&have.songs[k]!==v.songs[k])await box.delete('music/'+k+'.mp3');
+  await box.put('game.html',new Response(b,{headers:{'Content-Type':'text/html; charset=utf-8'}}));localStorage.setItem('ashbell.web',JSON.stringify(v))}
+function stuck(){say('No connection','The first time, Ashbell needs the internet.');$('#again').hidden=false}
+const open_=()=>location.replace('game.html');
+$('#again').onclick=start;$('#here').onclick=()=>{try{sessionStorage.setItem('here',1)}catch(e){}start()};$('#now').onclick=open_;$('#add').onclick=async()=>{try{ask.prompt();await ask.userChoice}catch(e){}open_()};
+$('#stay').onclick=$('#here').onclick;$('#chrome').onclick=()=>{location.href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end'};
+/* a chat app's own little browser on Android */
+const INAPP=/Android/.test(navigator.userAgent)&&/; wv\)|FBAN|FBAV|FB_IAB|Instagram|Snapchat|MicroMessenger|Line\//.test(navigator.userAgent);
+let here=0;try{here=sessionStorage.getItem('here')||localStorage.getItem('ashbell.save')}catch(e){}
+if(IOS&&!ALONE&&!here)show('home');else if(INAPP&&!here)show('out');else start();
+</script></body></html>
